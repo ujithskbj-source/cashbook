@@ -1,11 +1,13 @@
 /* Cashbook — personal cash & finance manager (Option D)
-   Offline, single-file app. Data lives in this browser (localStorage).
+   Data lives in this browser (localStorage) and, with cloud sync on, in your private cloud account.
    Every entry is stored as double-entry postings so balances, P&L,
    trial balance and net worth always agree. */
 'use strict';
 
 const KEY = 'cashbook-v1' + (window.CASHBOOK_PROFILE || '');   // profile suffix is only used by tests
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
+const ONLINE_URL = 'https://ujithskbj-source.github.io/cashbook/';
+const LOCAL_FILE = location.protocol === 'file:';   // opened by double-clicking index.html
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MONTHS_L = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const TYPES = {
@@ -56,7 +58,64 @@ const ui = {
 function load() {
   try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
 }
-function save() { S.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(S)); window.Cloud?.changed(); }
+let saveFailed = false;
+function save() {
+  S.updated = Date.now(); usedCache = null;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; }
+  catch (e) {   // storage full or blocked: say so loudly, the cloud copy and backups still get the change
+    if (!saveFailed) { saveFailed = true; setTimeout(() => toast('This device could not save — storage is full. Download a backup in Settings.'), 50); }
+  }
+  window.Cloud?.changed(); window.Backup?.changed();
+}
+
+/* ---------- books as small records ("items") ----------
+   One record per entry, account, cash count, budget year and bank reconciliation, plus one for the
+   general settings. Cloud sync uploads only the records that changed; Undo and merging use them too. */
+function bookItems(b) {
+  const m = {};
+  m.meta = JSON.stringify({name: b.name, created: b.created, currency: b.settings.currency, closed: b.closed, reviewed: b.reviewed});
+  b.accounts.forEach((a, i) => { const {o, ...rest} = a; m['ac_' + a.id] = JSON.stringify({...rest, o: i}); });   // o: its place in the list
+  b.txns.forEach(t => { m['tx_' + t.id] = JSON.stringify(t); });
+  b.counts.forEach(c => { m['cn_' + c.id] = JSON.stringify(c); });
+  for (const y in b.budgets) m['bu_' + y] = JSON.stringify(b.budgets[y]);
+  for (const k in b.recon) m['rc_' + k] = JSON.stringify(b.recon[k]);
+  return m;
+}
+function upsertById(arr, id, v) { const i = arr.findIndex(x => x.id === id); if (v == null) { if (i >= 0) arr.splice(i, 1); } else if (i >= 0) arr[i] = v; else arr.push(v); }
+/** put one record into a book; str null removes it */
+function applyBookItem(b, key, str) {
+  const cut = key.indexOf('_'), p = cut < 0 ? key : key.slice(0, cut), id = key.slice(cut + 1), v = str == null ? null : JSON.parse(str);
+  if (p === 'meta') { if (v) { b.name = v.name; b.created = v.created; b.settings.currency = v.currency || 'LKR'; b.closed = v.closed || []; b.reviewed = v.reviewed || {}; } }
+  else if (p === 'ac') {   // keep the list order: the others stay where they are, this one goes to its place o
+    const pos = new Map(b.accounts.map((a, i) => [a.id, i]));
+    if (v) { pos.set(id, (v.o ?? 1e9) - 0.5); delete v.o; }   // just before whatever is at that place now
+    upsertById(b.accounts, id, v);
+    b.accounts.sort((x, y) => (pos.get(x.id) ?? 1e9) - (pos.get(y.id) ?? 1e9));
+  }
+  else if (p === 'tx') upsertById(b.txns, id, v);
+  else if (p === 'cn') upsertById(b.counts, id, v);
+  else if (p === 'bu') { if (v) b.budgets[id] = v; else delete b.budgets[id]; }
+  else if (p === 'rc') { if (v) b.recon[id] = v; else delete b.recon[id]; }
+  if (b === S) usedCache = null;
+}
+/** add to book b everything src has that b doesn't (b's own copy wins where both have a record); returns entries added */
+function mergeBooks(b, src) {
+  const have = bookItems(b), add = bookItems(src); let n = 0;
+  for (const k in add) {
+    if (k === 'meta') { const v = JSON.parse(add[k]); b.closed = [...new Set([...b.closed, ...(v.closed || [])])].sort(); b.reviewed = {...(v.reviewed || {}), ...b.reviewed}; continue; }
+    if (k.startsWith('bu_')) { const y = k.slice(3), v = JSON.parse(add[k]); b.budgets[y] ||= {}; for (const id in v) b.budgets[y][id] ||= v[id]; continue; }
+    if (!(k in have)) { applyBookItem(b, k, add[k]); if (k.startsWith('tx_')) n++; }
+  }
+  return n;
+}
+/** run a change (usually a delete), save it, and offer Undo for the next few seconds */
+function undoable(msg, change) {
+  const before = bookItems(S);
+  change(); save();
+  const after = bookItems(S), keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(k => before[k] !== after[k]);
+  render();
+  toast(msg, () => { keys.forEach(k => applyBookItem(S, k, before[k] ?? null)); save(); render(); toast('Restored'); });
+}
 
 function blankBook(name) {
   const A = (id, name, type, extra = {}) => ({id, name, type, opening: 0, ...extra});
@@ -78,9 +137,11 @@ function blankBook(name) {
 
 /* ---------- accounting engine ---------- */
 const acct = id => S.accounts.find(a => a.id === id);
-const aName = id => acct(id)?.name ?? '(deleted)';
+/** "Main › Sub" name of an account */
+function fullName(a) { const parts = []; for (let x = a, n = 0; x && n < 8; x = x.parent ? acct(x.parent) : null, n++) parts.unshift(x.name); return parts.join(' › '); }
+const aName = id => { const a = acct(id); return a ? fullName(a) : '(deleted)'; };
 const accts = (...types) => S.accounts.filter(a => types.includes(a.type) && !a.archived);
-const moneyAccts = () => accts('cash', 'bank', 'liability');
+const allAccts = (...types) => S.accounts.filter(a => types.includes(a.type));   // hidden ones too: for totals and reports
 const isLocked = d => !!d && S.closed.includes(d.slice(0, 7));
 
 function postings(t) {
@@ -131,6 +192,50 @@ function monthsWithData() {
 }
 function sortedTx(list) { return list.slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.created || 0) - (b.created || 0)); }
 
+/* ---------- main accounts and sub accounts ----------
+   Any account or category can sit under a main account of the same type (a.parent).
+   Balances stay per account; a main account's figure in lists and reports is its own plus its sub accounts'. */
+let usedCache = null;
+/** ids of every account that has at least one entry (rebuilt after each save and render) */
+const usedSet = () => usedCache ||= new Set(S.txns.flatMap(t => postings(t).map(p => p.a)));
+const kids = (id, list = S.accounts) => list.filter(a => a.parent === id && a.id !== id);
+const hasKids = id => S.accounts.some(a => a.parent === id && a.id !== id);
+function subtree(id, list = S.accounts) {   // the account and every sub account below it
+  const out = [id];
+  for (let i = 0; i < out.length; i++) kids(out[i], list).forEach(c => { if (!out.includes(c.id)) out.push(c.id); });
+  return out;
+}
+const hasOwn = a => usedSet().has(a.id) || !!+a.opening;
+/** accounts you post to: all of them except a main account whose entries all sit in its sub accounts */
+const ledgerAccts = (...types) => accts(...types).filter(a => !hasKids(a.id) || hasOwn(a));
+const moneyAccts = () => ledgerAccts('cash', 'bank', 'liability');
+const sumIds = (ids, fn) => r2(ids.reduce((s, id) => s + fn(id), 0));
+/** accounts in tree order, each main account followed by its sub accounts: [{a, depth, ids, par, gen}].
+    par: has sub accounts, so its figure is the total over ids. gen: the main account's own entries,
+    shown as "(general)" under it. weight(id) sorts each level, biggest first. */
+function treeLines(list, {general = hasOwn, weight} = {}) {
+  const inList = new Set(list.map(a => a.id)), seen = new Set(), out = [];
+  const order = arr => weight ? arr.map(a => [a, sumIds(subtree(a.id, list), weight)]).sort((x, y) => y[1] - x[1]).map(x => x[0]) : arr;
+  const walk = (a, depth) => {
+    if (seen.has(a.id)) return; seen.add(a.id);
+    const ch = kids(a.id, list).filter(c => !seen.has(c.id));
+    if (!ch.length) { out.push({a, depth, ids: [a.id]}); return; }
+    out.push({a, depth, ids: subtree(a.id, list), par: true});
+    if (general(a)) out.push({a, depth: depth + 1, ids: [a.id], gen: true});
+    order(ch).forEach(c => walk(c, depth + 1));
+  };
+  order(list.filter(a => !a.parent || !inList.has(a.parent))).forEach(a => walk(a, 0));
+  list.forEach(a => walk(a, 0));   // a broken parent link shows the account as a main account rather than hiding it
+  return out;
+}
+const lineName = L => L.gen ? `${L.a.name} (general)` : L.a.name;
+const topLines = lines => lines.filter(L => !L.depth);
+/** <option>s in tree order; a main account with sub accounts is a heading, pick one of its sub accounts */
+function acctOptions(list, sel) {
+  return treeLines(list, {general: a => a.id === sel || hasOwn(a)}).map(L =>
+    `<option value="${L.a.id}" ${L.par ? 'disabled' : L.a.id === sel ? 'selected' : ''}>${'\u2003'.repeat(L.depth)}${esc(lineName(L))}</option>`).join('');
+}
+
 /* ---------- sample data (Jan–Dec 2026, matches the design) ---------- */
 function sampleBook() {
   const b = blankBook('Personal Finance');
@@ -138,7 +243,9 @@ function sampleBook() {
   b.accounts.push(
     {id: 'bank-com', name: 'Commercial Bank', type: 'bank', opening: 95000},
     {id: 'bank-sam', name: 'Sampath Bank', type: 'bank', opening: 120000},
-    {id: 'bank-hnb', name: 'HNB', type: 'bank', opening: 110000});
+    {id: 'bank-hnb', name: 'HNB', type: 'bank', opening: 110000},
+    {id: 'exp-util-power', name: 'Electricity', type: 'expense', opening: 0, parent: 'exp-util'},
+    {id: 'exp-util-water', name: 'Water', type: 'expense', opening: 0, parent: 'exp-util'});
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const R = (lo, hi, step = 10) => Math.round((lo + rnd() * (hi - lo)) / step) * step;
   const tx = [], T = today();
@@ -150,8 +257,8 @@ function sampleBook() {
     add(d(2), {kind: 'transfer', amount: 20000, from: 'bank-com', to: 'cash', payee: 'ATM withdrawal'});
     add(d(5), {kind: 'expense', amount: 8000, cat: 'exp-edu', from: 'bank-hnb', payee: 'Tuition fees'});
     add(d(6), {kind: 'expense', amount: 4980, cat: 'exp-phone', from: 'bank-com', payee: 'Dialog — fibre & mobile'});
-    add(d(8), {kind: 'expense', amount: R(9800, 11200), cat: 'exp-util', from: 'bank-com', payee: 'CEB electricity'});
-    add(d(9), {kind: 'expense', amount: R(3400, 4400), cat: 'exp-util', from: 'bank-com', payee: 'Water board'});
+    add(d(8), {kind: 'expense', amount: R(9800, 11200), cat: 'exp-util-power', from: 'bank-com', payee: 'CEB electricity'});
+    add(d(9), {kind: 'expense', amount: R(3400, 4400), cat: 'exp-util-water', from: 'bank-com', payee: 'Water board'});
     add(d(10), {kind: 'income', amount: 185000, cat: 'inc-salary', to: 'bank-com', payee: 'Monthly salary'});
     add(d(11), {kind: 'transfer', amount: 50000, from: 'bank-com', to: 'bank-sam', payee: 'Monthly savings'});
     add(d(15), {kind: 'income', amount: mo === 12 ? 2340 : R(1000, 2100), cat: 'inc-interest', to: 'bank-sam', payee: 'Savings interest'});
@@ -180,7 +287,7 @@ function sampleBook() {
     b.counts.push({id: uid(), date: monthEnd(m), counted: balance('cash', monthEnd(m)), book: balance('cash', monthEnd(m))});
   });
   // budgets 2026 and 2027
-  const plan = {'inc-salary': 185000, 'inc-interest': 1500, 'exp-home': 25000, 'exp-food': 24000, 'exp-util': 16000, 'exp-transport': 12000,
+  const plan = {'inc-salary': 185000, 'inc-interest': 1500, 'exp-home': 25000, 'exp-food': 24000, 'exp-util-power': 11500, 'exp-util-water': 4500, 'exp-transport': 12000,
     'exp-edu': 8000, 'exp-phone': 5000, 'exp-health': 4000, 'exp-other': 15000};
   for (const y of ['2026', '2027']) {
     b.budgets[y] = {};
@@ -207,6 +314,9 @@ const ic = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   install: '<path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/>',
+  lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  finger: '<path d="M12 11v4.5c0 2.2-.6 4.2-1.7 5.8"/><path d="M8.6 7.6A4 4 0 0 1 16 10v3.5c0 2.6-.5 5-1.4 7"/><path d="M5.6 15.5c.3-1 .4-2.1.4-3.5V10a6 6 0 0 1 10.9-3.5"/><path d="M19.3 9.2c.4.9.7 1.8.7 2.8v1.5c0 1.7-.2 3.3-.6 4.8"/><path d="M4.3 8a8 8 0 0 1 3-3.8"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[k]}</svg>`;
 const NAV = [
@@ -219,7 +329,14 @@ const NAV = [
 
 /* ---------- toast / modal ---------- */
 let toastT;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+/** a short message at the bottom; with undo, it carries an Undo button for 9 seconds */
+function toast(msg, undo) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">Undo</button>' : ''}`;
+  if (undo) t.querySelector('button').onclick = () => { t.classList.remove('on', 'act'); clearTimeout(toastT); undo(); };
+  t.classList.toggle('act', !!undo); t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on', 'act'), undo ? 9000 : 2600);
+}
 function openModal(html, {wide, sticky} = {}) {   // sticky: only its own buttons close it
   $('#modal-root').innerHTML = `<div class="modal-bg" ${sticky ? "data-sticky" : "data-close-bg"}><div class="modal ${wide ? 'wide' : ''}" role="dialog" aria-modal="true">${html}</div></div>`;
   const f = $('#modal-root [autofocus]') || $('#modal-root input, #modal-root select'); if (f) setTimeout(() => f.focus(), 30);
@@ -249,6 +366,9 @@ window.addEventListener('hashchange', () => { const v = location.hash.slice(1); 
 
 function render() {
   document.body.className = S?.settings?.theme === 'light' ? 'th-light' : 'th-dark';
+  usedCache = null;
+  if (LOCAL_FILE) { $('#app').innerHTML = movedView(); return; }
+  if (window.AppLock?.blocking()) { if (!AppLock.shown()) $('#app').innerHTML = ''; return; }   // nothing shows until you log in
   if (!S) { $('#app').innerHTML = welcomeView(); bindWelcome(); return; }
   const v = VIEWS[ui.view] ? ui.view : 'dashboard';
   $('#app').innerHTML = `<div class="shell">
@@ -264,10 +384,13 @@ function render() {
           <button class="${S.settings.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light">Light</button>
         </div>
         <div class="sync" id="sync-status" aria-live="polite"></div>
+        <div class="sync" id="backup-status"></div>
+        ${window.AppLock?.canLock() ? `<button class="btn lockb" data-act="lock-now">${svg('lock')}Lock</button>` : ''}
       </div>
     </nav>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column">
-      <div class="mtop"><button class="x" data-act="side-open" aria-label="Menu">☰</button>${logoSvg(28)}<b>${esc(S.name)}</b>${window.installPrompt ? '<button class="btn sm pri inst-m" data-act="install">Install</button>' : ''}</div>
+      <div class="mtop"><button class="x" data-act="side-open" aria-label="Menu">☰</button>${logoSvg(28)}<b>${esc(S.name)}</b>
+        <span class="msync" id="sync-m" data-go="settings"></span>${window.installPrompt ? '<button class="btn sm pri inst-m" data-act="install">Install</button>' : ''}</div>
       <main id="main">${VIEWS[v]()}</main>
     </div>
     <button class="fab" data-act="new" aria-label="New entry">+</button>
@@ -279,7 +402,27 @@ function render() {
   </div>`;
   AFTER[v]?.();
   window.Cloud?.renderStatus();
+  window.Backup?.renderStatus();
 }
+/* index.html opened straight from the PC's folder: its data can't sync, so point to the online app */
+function movedView() {
+  const has = !!S && (S.txns.length > 0 || S.accounts.some(a => a.type === 'bank'));
+  return `<div class="welcome">
+    <div style="display:flex;align-items:center;gap:12px">${logoSvg(48)}<h1>Cashbook has moved online</h1></div>
+    <p class="muted" style="margin:0;font-size:15px;line-height:1.6">Your PC and phone now share the same books through the online app, with a login and automatic backups. This copy, opened from the folder, can't sync, so it is no longer used.</p>
+    <section class="card">
+      ${has ? `<h2>1. Take your data from this copy</h2>
+        <p class="muted" style="margin:0;font-size:13px">This copy has ${S.txns.length} entries. Save them to a file, then add them to the online app.</p>
+        <button class="btn" id="mv-dl" style="align-self:flex-start">Download my data</button>
+        <h2>2. Open Cashbook online and add the file</h2>
+        <p class="muted" style="margin:0;font-size:13px">In the online app: <b>Settings › Restore from backup</b>, pick the file, then choose <b>Add to my books</b>.</p>` : '<h2>Open Cashbook online</h2>'}
+      <a class="btn pri" href="${ONLINE_URL}" style="align-self:flex-start;text-decoration:none">Open Cashbook</a>
+    </section>
+  </div>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'mv-dl') { download(`cashbook-backup-${today()}.json`, JSON.stringify(S, null, 1), 'application/json'); toast('Saved to your Downloads folder'); }
+});
 function logoSvg(s) {   // the app icon itself; the simplified drawing reads better below 32 px
   return `<img src="${s < 32 ? 'icon-small.svg' : 'icon.svg'}" width="${s}" height="${s}" alt="" style="display:block">`;
 }

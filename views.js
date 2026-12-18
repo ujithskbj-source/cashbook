@@ -20,11 +20,11 @@ function closeTarget() {
   return ms.find(m => !S.closed.includes(m) && m <= thisMonth()) || thisMonth();
 }
 function closeSteps(m) {
-  const end = monthEnd(m), banks = accts('bank'), steps = [];
+  const end = monthEnd(m), banks = ledgerAccts('bank'), steps = [];
   const done = banks.filter(b => S.recon[b.id]?.through >= end);
-  if (done.length) steps.push({ok: true, label: `${done.map(b => b.name).join(' & ')} reconciled`});
+  if (done.length) steps.push({ok: true, label: `${done.map(b => aName(b.id)).join(' & ')} reconciled`});
   banks.filter(b => !(S.recon[b.id]?.through >= end)).forEach(b => { const thr = S.recon[b.id]?.through;
-    steps.push({ok: false, label: `Reconcile ${b.name} to ${dShort(end)}${thr && thr.slice(0, 7) === m ? ` (done to ${dShort(thr)})` : ''}`, go: 'banks', bank: b.id}); });
+    steps.push({ok: false, label: `Reconcile ${aName(b.id)} to ${dShort(end)}${thr && thr.slice(0, 7) === m ? ` (done to ${dShort(thr)})` : ''}`, go: 'banks', bank: b.id}); });
   const counted = S.counts.some(c => c.date.slice(0, 7) === m);
   steps.push({ok: counted, label: counted ? 'Cash in hand counted' : 'Count cash in hand', go: 'cash'});
   const jn = S.txns.filter(t => t.kind === 'journal' && t.date.slice(0, 7) === m).length;
@@ -33,7 +33,7 @@ function closeSteps(m) {
 }
 function sixMonthChart(endM) {
   const months = Array.from({length: 6}, (_, i) => addMonths(endM, i - 5));
-  const inc = accts('income'), exp = accts('expense');
+  const inc = allAccts('income'), exp = allAccts('expense');
   const data = months.map(m => { const [f, t] = periodRange(m); return {m, i: sumMove(inc, f, t), e: sumMove(exp, f, t)}; });
   const max = Math.max(1, ...data.flatMap(d => [d.i, d.e]));
   const step = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1e6, 2.5e6, 5e6].find(s => max / s <= 5) || 1e7;
@@ -55,14 +55,15 @@ function unclearedCount(bankId, to) {
 }
 function dashboardView() {
   const m = ui.month, [f, t] = periodRange(m), asAt = t < today() ? t : today();
-  const inc = accts('income'), exp = accts('expense');
+  const inc = allAccts('income'), exp = allAccts('expense');
   const I = sumMove(inc, f, t), E = sumMove(exp, f, t), N = r2(I - E);
   const y = m.slice(0, 4), mi = +m.slice(5) - 1;
   const EB = exp.reduce((s, a) => s + budgetFor(a.id, y, mi), 0);
-  const cashA = accts('cash'), banks = accts('bank');
+  const cashA = allAccts('cash'), banks = allAccts('bank');
   const cash = sumBal(cashA, asAt), bank = sumBal(banks, asAt);
   const pm = addMonths(m, -1), prevClosed = S.closed.includes(pm);
-  const incLines = inc.map(a => [a, movement(a.id, f, t)]).filter(x => x[1]);
+  const incLines = topLines(treeLines(inc)).map(L => [L.a, sumIds(L.ids, id => movement(id, f, t))]).filter(x => x[1]);
+  const cashL = ledgerAccts('cash'), bankL = ledgerAccts('bank');
   const ct = closeTarget(), steps = closeSteps(ct), doneN = steps.filter(s => s.ok).length, allDone = doneN === steps.length;
   const ctName = MONTHS_L[+ct.slice(5) - 1];
   const cashIds = new Set(cashA.map(c => c.id));
@@ -71,12 +72,15 @@ function dashboardView() {
     `${prevClosed ? `<span class="pill">✓ ${MONTHS_L[+pm.slice(5) - 1]} closed</span>` : ''}
      ${monthSelect('month', m)}
      <button class="btn pri" data-act="new">+ New entry</button>`) +
+  (Backup.needsSetup || Backup.paused ? `<section class="card nudge"><div><b>${Backup.paused ? 'Google Drive backups are paused' : 'Turn on automatic Google Drive backups'}</b>
+      <span class="muted">${Backup.paused ? 'Your browser needs your OK to keep writing to the backup folder.' : 'Every 2 minutes, a full backup into a folder in your Google Drive.'}</span></div>
+      <button class="btn pri sm" data-act="${Backup.paused ? 'drive-resume' : 'drive-choose'}">${Backup.paused ? 'Resume backups' : 'Choose folder'}</button></section>` : '') +
   `<section class="row" aria-label="Summary">
     <div class="card kpi"><span class="l">Income</span><span class="v num">${fmt(I)}</span><span class="s acc">${incLines.map(x => esc(x[0].name)).join(' · ') || 'No income yet'}</span></div>
     <div class="card kpi"><span class="l">Expenses</span><span class="v num">${fmt(E)}</span><span class="s ${EB && E > EB ? 'bad' : 'expc'}">${EB ? `${Math.round(E / EB * 100)}% of ${fmt0(EB)} budget` : 'No budget set'}</span></div>
     <div class="card kpi"><span class="l">Net surplus (P&amp;L)</span><span class="v num ${N < 0 ? 'bad' : ''}">${fmt(N)}</span><span class="s muted">${I ? `${(N / I * 100).toFixed(1)}% of income saved` : '—'}</span></div>
-    <div class="card kpi"><span class="l">Cash in hand ${m === thisMonth() ? '<span class="live">LIVE</span>' : ''}</span><span class="v num">${fmt(cash)}</span><span class="s muted">${cashA.length === 1 ? esc(cashA[0].name) : cashA.length + ' cash accounts'}</span></div>
-    <div class="card kpi"><span class="l">Bank balances</span><span class="v num">${fmt(bank)}</span><span class="s muted">${banks.length} account${banks.length === 1 ? '' : 's'}</span></div>
+    <div class="card kpi"><span class="l">Cash in hand ${m === thisMonth() ? '<span class="live">LIVE</span>' : ''}</span><span class="v num">${fmt(cash)}</span><span class="s muted">${cashL.length === 1 ? esc(aName(cashL[0].id)) : cashL.length + ' cash accounts'}</span></div>
+    <div class="card kpi"><span class="l">Bank balances</span><span class="v num">${fmt(bank)}</span><span class="s muted">${bankL.length} account${bankL.length === 1 ? '' : 's'}</span></div>
   </section>
   <div class="row">
     <section class="card" style="flex:3 1 460px">
@@ -104,8 +108,8 @@ function dashboardView() {
     </section>
     <section class="card" style="flex:1 1 280px">
       <div class="ch"><h2>Bank Accounts</h2><button class="link" data-go="banks">Reconcile</button></div>
-      ${banks.length ? banks.map(b => { const un = unclearedCount(b.id, asAt), thr = S.recon[b.id]?.through;
-        return `<div class="line" style="padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer" data-act="open-bank" data-id="${b.id}"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">${esc(b.name)}</b>
+      ${bankL.length ? bankL.map(b => { const un = unclearedCount(b.id, asAt), thr = S.recon[b.id]?.through;
+        return `<div class="line" style="padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer" data-act="open-bank" data-id="${b.id}"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">${esc(aName(b.id))}</b>
         <span style="font-size:12px;font-weight:600" class="${un ? 'expc' : 'muted'}">${un ? `${un} item${un > 1 ? 's' : ''} to reconcile` : thr ? `✓ Reconciled to ${dShort(thr)}` : 'Nothing to reconcile'}</span></span>
         <span class="num" style="font-size:14px;font-weight:600">${fmt(balance(b.id, asAt))}</span></div>`; }).join('') : `<span class="muted">No bank accounts yet.</span><button class="btn sm" data-go="masters">Add a bank account</button>`}
     </section>
@@ -149,10 +153,11 @@ function listView(key) {
   const empty = `<section class="card"><div class="empty">No ${L.title.toLowerCase()} ${fm === 'all' ? 'yet' : 'in ' + mLabel(fm, true)}${q ? ' matching your search' : ''}.</div></section>`;
   if (!list.length) return head(L.title, L.sub, tools) + empty;
   if (L.kind === 'journal') {
-    return head(L.title, L.sub, tools) + `<section class="card"><div class="tw"><table class="t"><thead><tr><th>Date</th><th>Narration</th><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>
+    return head(L.title, L.sub, tools) + `<section class="card"><div class="tw"><table class="t"><thead><tr><th>Date</th><th>Narration</th><th>Account</th><th class="n">Debit</th><th class="n">Credit</th><th class="del"></th></tr></thead><tbody>
       ${list.map(t => (t.lines || []).map((l, i) => `<tr class="click" data-act="edit" data-id="${t.id}">
         <td style="white-space:nowrap">${i ? '' : `<span class="hide-m">${dLabel(t.date)}</span><span class="show-mi">${dShort(t.date)}</span>`}${!i && isLocked(t.date) ? ' <span class="lock">🔒</span>' : ''}</td><td class="desc">${i ? '' : esc(t.note || '')}</td>
-        <td>${+l.cr ? '&nbsp;&nbsp;&nbsp;&nbsp;' : ''}${esc(aName(l.acct))}</td><td class="n">${+l.dr ? fmt(l.dr) : ''}</td><td class="n">${+l.cr ? fmt(l.cr) : ''}</td></tr>`).join('')).join('')}
+        <td>${+l.cr ? '&nbsp;&nbsp;&nbsp;&nbsp;' : ''}${esc(aName(l.acct))}</td><td class="n">${+l.dr ? fmt(l.dr) : ''}</td><td class="n">${+l.cr ? fmt(l.cr) : ''}</td>
+        <td class="del">${i || isLocked(t.date) ? '' : delBtn(t)}</td></tr>`).join('')).join('')}
       </tbody></table></div></section>`;
   }
   const total = r2(list.reduce((s, t) => s + +t.amount, 0));
@@ -160,23 +165,37 @@ function listView(key) {
   list.forEach(t => { const k = L.kind === 'transfer' ? `${aName(t.from)} → ${aName(t.to)}` : aName(t.cat); by[k] = (by[k] || 0) + +t.amount; });
   const cats = Object.entries(by).sort((a, b) => b[1] - a[1]);
   const summary = cats.length > 1 ? `<div class="row">${cats.slice(0, 5).map(([k, v]) => `<div class="card kpi"><span class="l">${esc(k)}</span><span class="v num" style="font-size:19px">${fmt(v)}</span><span class="s muted">${Math.round(v / total * 100)}% of total</span></div>`).join('')}</div>` : '';
-  return head(L.title, L.sub, tools) + summary + `<section class="card"><div class="tw"><table class="t"><thead><tr><th>Date</th><th>Description</th><th class="hide-m">${L.kind === 'transfer' ? 'From → To' : 'Category · account'}</th><th class="n">Amount</th></tr></thead><tbody>
-    ${list.map(t => `<tr class="click" data-act="edit" data-id="${t.id}"><td style="white-space:nowrap">${dLabel(t.date)}${isLocked(t.date) ? ' <span class="lock" title="Month closed">🔒</span>' : ''}</td>
-      <td class="desc"><b style="font-weight:600">${esc(txDesc(t))}</b>${t.note && t.payee ? `<div class="sm">${esc(t.note)}</div>` : ''}</td>
-      <td class="sm hide-m">${txAccountLine(t)}</td><td class="n" style="font-weight:600">${fmt(t.amount)}</td></tr>`).join('')}
-    </tbody><tfoot><tr class="tot"><td colspan="2">Total · ${list.length} entr${list.length === 1 ? 'y' : 'ies'}</td><td class="hide-m"></td><td class="n">${fmt(total)}</td></tr></tfoot></table></div></section>`;
+  return head(L.title, L.sub, tools) + summary + `<section class="card"><div class="tw"><table class="t"><thead><tr><th>Date</th><th>Description</th><th class="hide-m">${L.kind === 'transfer' ? 'From → To' : 'Category · account'}</th><th class="n">Amount</th><th class="del"></th></tr></thead><tbody>
+    ${list.map(t => `<tr class="click" data-act="edit" data-id="${t.id}"><td style="white-space:nowrap"><span class="hide-m">${dLabel(t.date)}</span><span class="show-mi">${dShort(t.date)}</span>${isLocked(t.date) ? ' <span class="lock" title="Month closed">🔒</span>' : ''}</td>
+      <td class="desc"><b style="font-weight:600">${esc(txDesc(t))}</b>${t.note && t.payee ? `<div class="sm">${esc(t.note)}</div>` : ''}<div class="sm show-mb">${txAccountLine(t)}</div></td>
+      <td class="sm hide-m">${txAccountLine(t)}</td><td class="n" style="font-weight:600">${fmt(t.amount)}</td><td class="del">${isLocked(t.date) ? '' : delBtn(t)}</td></tr>`).join('')}
+    </tbody><tfoot><tr class="tot"><td colspan="2">Total · ${list.length} entr${list.length === 1 ? 'y' : 'ies'}</td><td class="hide-m"></td><td class="n">${fmt(total)}</td><td></td></tr></tfoot></table></div></section>`;
 }
+const delBtn = t => `<button class="ib" data-act="tx-del" data-id="${t.id}" title="Delete" aria-label="Delete ${esc(txDesc(t))}">${svg('trash')}</button>`;
+/** delete an entry straight away; Undo brings it back */
+function deleteTx(id, after) {
+  const t = S.txns.find(x => x.id === id); if (!t) return;
+  if (isLocked(t.date)) return toast(`${mLabel(t.date, true)} is closed — reopen it in Settings to delete this entry`);
+  const counts = S.counts.filter(c => c.adjId === id);   // a cash count's over/short entry: the count stays, marked not adjusted
+  undoable(`Deleted: ${txDesc(t)} · ${fmt(t.kind === 'journal' ? t.lines.reduce((s, l) => s + +l.dr, 0) : t.amount)}`, () => {
+    S.txns = S.txns.filter(x => x.id !== id);
+    counts.forEach(c => { delete c.adjusted; delete c.adjId; });
+    after?.();
+  });
+}
+ACTIONS['tx-del'] = d => deleteTx(d.id);
 
 /* ---------- Entry modal (expense / income / transfer) ---------- */
 function entryModal(t0) {
   const isNew = !t0.id;
-  const money = moneyAccts();
+  // money accounts you post to, plus whichever this entry already uses
+  const money = S.accounts.filter(a => moneyAccts().includes(a) || [t0.from, t0.to].includes(a.id));
   if (!money.length) { toast('Add a cash or bank account in Masters first'); return; }
   const st = {kind: t0.kind || 'expense', amount: t0.amount ?? '', cat: t0.cat, from: t0.from, to: t0.to, payee: t0.payee || '', note: t0.note || '', date: t0.date || today()};
   const locked = !isNew && isLocked(t0.date);
-  const defCat = k => {   // the category used last for this kind, else the first one
-    const last = sortedTx(S.txns.filter(t => t.kind === k && acct(t.cat) && !acct(t.cat).archived)).pop();
-    return last?.cat || accts(k === 'income' ? 'income' : 'expense').filter(a => !a.system)[0]?.id;
+  const defCat = k => {   // the category used last for this kind, else the first one you can post to
+    const last = sortedTx(S.txns.filter(t => t.kind === k && acct(t.cat) && !acct(t.cat).archived && !(hasKids(t.cat) && !hasOwn(acct(t.cat))))).pop();
+    return last?.cat || accts(k === 'income' ? 'income' : 'expense').filter(a => !a.system && !hasKids(a.id))[0]?.id;
   };
   const firstBank = money.find(a => a.type === 'bank')?.id, firstCash = money.find(a => a.type === 'cash')?.id;
   st.cat ||= defCat(st.kind);
@@ -204,7 +223,7 @@ function entryModal(t0) {
   const draw = () => {
     const k = st.kind, cats = accts(k === 'income' ? 'income' : 'expense');
     const chips = (field, label) => `<div class="fld"><span class="lb">${label}</span><div class="chips">${money.map(a =>
-      `<button type="button" class="chip ${st[field] === a.id ? 'on' : ''}" data-f="${field}" data-v="${a.id}">${st[field] === a.id ? '✓ ' : ''}${esc(a.name)}</button>`).join('')}</div></div>`;
+      `<button type="button" class="chip ${st[field] === a.id ? 'on' : ''}" data-f="${field}" data-v="${a.id}">${st[field] === a.id ? '✓ ' : ''}${esc(aName(a.id))}</button>`).join('')}</div></div>`;
     $('#modal-root .modal').innerHTML = `
       <div class="mh"><h3>${isNew ? 'New entry' : 'Edit entry'}</h3><button class="x" data-close aria-label="Close">×</button></div>
       <div class="mb">
@@ -212,7 +231,7 @@ function entryModal(t0) {
         <div class="tabs" role="tablist" style="align-self:flex-start">${['expense', 'income', 'transfer'].map(x => `<button type="button" class="${k === x ? 'on' : ''}" data-kind="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>
         <div class="fld"><label for="e-amt">Amount (${esc(S.settings.currency)})</label><input id="e-amt" class="inp amt num" inputmode="decimal" value="${esc(st.amount)}" placeholder="0.00" autofocus autocomplete="off"></div>
         ${k === 'expense' ? chips('from', 'Paid from') : k === 'income' ? chips('to', 'Received into') : chips('from', 'From') + chips('to', 'To')}
-        ${k !== 'transfer' ? `<div class="fld"><label for="e-cat">Category</label><select id="e-cat" class="sel">${cats.map(a => `<option value="${a.id}" ${a.id === st.cat ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>` : ''}
+        ${k !== 'transfer' ? `<div class="fld"><label for="e-cat">Category</label><select id="e-cat" class="sel">${acctOptions(S.accounts.filter(a => cats.includes(a) || a.id === st.cat), st.cat)}</select></div>` : ''}
         <div class="grid2">
           <div class="fld"><label for="e-payee">${k === 'income' ? 'Received from' : k === 'transfer' ? 'Description' : 'Payee / shop'}</label><input id="e-payee" class="inp" list="payees" value="${esc(st.payee)}" placeholder="${k === 'transfer' ? 'ATM withdrawal' : k === 'income' ? 'Employer' : 'Keells'}" autocomplete="off"><datalist id="payees">${payees.map(p => `<option value="${esc(p)}">`).join('')}</datalist></div>
           <div class="fld"><label for="e-date">Date</label><input id="e-date" type="date" class="inp" value="${st.date}"></div>
@@ -237,8 +256,7 @@ function entryModal(t0) {
     $$('[data-f]', m).forEach(b => b.onclick = () => { sync(); st[b.dataset.f] = b.dataset.v; draw(); });
     $('#e-amt').addEventListener('input', () => { sync(); $('#e-prev').innerHTML = previewHtml(); });
     $('#e-save')?.addEventListener('click', submit);
-    $('#e-del')?.addEventListener('click', () => confirmBox('Delete this entry?', `${esc(txDesc(t0))} · ${fmt(t0.amount)} on ${dLabel(t0.date)}. This can't be undone.`, 'Delete', () => {
-      S.txns = S.txns.filter(x => x.id !== t0.id); save(); toast('Entry deleted'); render(); }));
+    $('#e-del')?.addEventListener('click', () => { closeModal(); deleteTx(t0.id); });
     m.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.target.list) { e.preventDefault(); submit(); } };
   };
   const submit = () => {
@@ -266,9 +284,9 @@ function entryModal(t0) {
 /* ---------- Journal modal ---------- */
 function journalModal(t0 = {}) {
   const isNew = !t0.id, locked = !isNew && isLocked(t0.date);
-  const all = S.accounts.filter(a => !a.archived);
   const st = {date: t0.date || today(), note: t0.note || '', lines: (t0.lines || [{acct: '', dr: '', cr: ''}, {acct: '', dr: '', cr: ''}]).map(l => ({...l}))};
-  const opts = sel => Object.keys(TYPES).map(ty => { const g = all.filter(a => a.type === ty); return g.length ? `<optgroup label="${TYPES[ty].label}">${g.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  const opts = sel => Object.keys(TYPES).map(ty => { const g = S.accounts.filter(a => a.type === ty && (!a.archived || a.id === sel));
+    return g.length ? `<optgroup label="${TYPES[ty].label}">${acctOptions(g, sel)}</optgroup>` : ''; }).join('');
   const sync = () => {
     st.date = $('#j-date').value; st.note = $('#j-note').value;
     $$('#modal-root [data-l]').forEach(el => { st.lines[+el.dataset.l][el.dataset.k] = el.value; });
@@ -297,7 +315,7 @@ function journalModal(t0 = {}) {
     $$('[data-rm]', m).forEach(b => b.onclick = () => { sync(); st.lines.splice(+b.dataset.rm, 1); draw(); });
     $('#j-add').onclick = () => { sync(); st.lines.push({acct: '', dr: '', cr: ''}); draw(); };
     $('#j-save')?.addEventListener('click', submit);
-    $('#j-del')?.addEventListener('click', () => confirmBox('Delete this journal entry?', "This can't be undone.", 'Delete', () => { S.txns = S.txns.filter(x => x.id !== t0.id); save(); toast('Journal deleted'); render(); }));
+    $('#j-del')?.addEventListener('click', () => { closeModal(); deleteTx(t0.id); });
   };
   const submit = () => {
     sync();

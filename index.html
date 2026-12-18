@@ -16,15 +16,18 @@
 <body class="th-dark">
 <div id="app"></div>
 <div id="modal-root"></div>
+<div id="lock-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="firebase-config.js"></script>
-<script>if (window.FIREBASE_CONFIG) ['app', 'auth', 'firestore'].forEach(m => document.write(`<script src="vendor/firebase-${m}-compat.js"><\/script>`));</script>
+<script>if (window.FIREBASE_CONFIG && location.protocol !== 'file:') ['app', 'auth', 'firestore'].forEach(m => document.write(`<script src="vendor/firebase-${m}-compat.js"><\/script>`));</script>
 <script src="app.js"></script>
 <script src="views.js"></script>
 <script src="accounts.js"></script>
 <script src="budget.js"></script>
 <script src="reports.js"></script>
 <script src="cloud.js"></script>
+<script src="lock.js"></script>
+<script src="backup.js"></script>
 <script src="boot.js"></script>
 </body>
 </html>

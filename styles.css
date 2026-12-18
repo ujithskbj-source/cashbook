@@ -233,8 +233,66 @@ table.t{width:100%;border-collapse:separate;border-spacing:0}
   .paper{padding:0}
 }
 
+/* sub accounts, delete buttons, undo */
+.t tr.par td,.t tr.par th{font-weight:700}
+.twig{color:var(--muted);font-weight:400}
+.t th.del,.t td.del{width:34px;padding-left:0;padding-right:4px;text-align:right}
+.ib{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:7px;background:transparent;color:var(--muted);cursor:pointer;opacity:.55}
+.ib svg{width:16px;height:16px}
+.ib:hover,.ib:focus-visible{opacity:1;color:var(--bad);background:var(--badsoft)}
+tr:hover .ib{opacity:1}
+.show-mb{display:none}
+#toast.act{pointer-events:auto;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 18px}
+#toast button{height:32px;padding:0 14px;border-radius:7px;border:0;background:#22C3CF;color:#06292D;font-weight:700;cursor:pointer}
+.nudge{flex-direction:row;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border-color:var(--acct);background:var(--accsoft)}
+.nudge>div{display:flex;flex-direction:column;gap:2px}
+.nudge b{color:var(--acct);font-size:14px}
+.nudge .muted{font-size:13px}
+.tgl{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:500;cursor:pointer}
+.tgl input{width:18px;height:18px;accent-color:#22C3CF;pointer-events:none}
+
+/* sidebar: lock button, sync dots, backup status */
+.side .btn.lockb{width:100%;justify-content:center;background:transparent;color:#06292D;border:1.5px solid rgba(6,41,45,.45)}
+.side .btn.lockb:hover{background:#1FB2BD}
+.side .btn.lockb svg{width:17px;height:17px}
+.sync b.ok:before{background:#06292D}
+.link.dk{color:#06292D;text-decoration:underline;font-size:12px}
+.msync{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.msync:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.msync.ok{color:var(--acct)}.msync.ok:before{background:var(--acct)}
+.msync.warn{color:var(--expt)}.msync.warn:before{background:var(--exp)}
+.msync.bad{color:var(--bad)}.msync.bad:before{background:var(--bad)}
+.msync:empty{display:none}
+.mtop .msync+.inst-m{margin-left:8px}
+
+/* login / lock screen */
+body.locked{overflow:hidden}
+#lock-root:empty{display:none}
+.lock-bg{position:fixed;inset:0;z-index:100;overflow-y:auto;display:flex;align-items:center;justify-content:center;padding:24px 16px;
+  background:radial-gradient(1200px 500px at 50% -10%,rgba(34,195,207,.35),transparent 70%),var(--bg)}
+.lock-card{width:min(400px,100%);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.lock-brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.lock-brand img{border-radius:22%}
+.lock-brand b{display:block;font-family:'Space Grotesk',sans-serif;font-size:20px}
+.lock-brand span{font-size:12px;color:var(--muted)}
+.lock-card h2{margin:4px 0 0;font-family:'Space Grotesk',sans-serif;font-size:22px}
+.lock-card .lp{margin:0;font-size:13px;line-height:1.55}
+.lock-card .inp{width:100%;height:46px;font-size:16px}
+.lk-go,.lk-bio{height:48px;justify-content:center;font-size:15px}
+.lk-bio{gap:10px}.lk-bio svg{width:22px;height:22px}
+.lk-links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lock-wait{text-align:center;padding:20px 0;margin:0}
+
 /* install buttons */
 .side .btn.inst{width:100%;justify-content:center;background:#06292D;color:#E6FBFC;border:0}
 .side .btn.inst:hover{background:#0B3A40}
 .side .btn.inst svg{width:18px;height:18px}
 .mtop .inst-m{margin-left:auto}
+
+/* phone overrides for the parts above */
+@media (max-width:860px){
+  .show-mb{display:block}
+  .ib{opacity:.8}
+  .lock-bg{align-items:flex-start;padding-top:calc(7vh + env(safe-area-inset-top))}
+  .nudge .btn{width:100%;justify-content:center}
+}

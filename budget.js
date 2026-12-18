@@ -18,11 +18,16 @@ function planView(tabs) {
   const ti = tot(inc), te = tot(exp), sum = a => a.reduce((s, v) => s + v, 0);
   const TI = sum(ti), TE = sum(te);
   const yrs = [+today().slice(0, 4) - 1, +today().slice(0, 4), +today().slice(0, 4) + 1];
+  // a main account with sub accounts is a subtotal row; you plan each sub account (and the main account's own "general" part, if it has one)
+  const hasBudget = a => budgetRow(y, a.id).some(v => +v);
   const block = (label, list, totals, totLabel) => `
     <tr class="grp"><th class="lbl" colspan="15" style="text-align:left">${label} · ${esc(S.settings.currency)}</th></tr>
-    ${list.map(a => { const row = budgetRow(y, a.id), mode = modeOf(row);
-      return `<tr><th class="lbl" style="font-weight:600">${esc(a.name)}</th><td class="n sm">${fmt0(yearActual(a.id, py))}</td>
-      ${row.map((v, i) => `<td class="c ${v && v !== mode ? 'diff' : ''}"><input data-k="${a.id}:${i}" value="${v ? fmt0(v) : ''}" inputmode="decimal" aria-label="${esc(a.name)} ${MONTHS[i]}" placeholder="–"></td>`).join('')}
+    ${treeLines(list, {general: a => hasOwn(a) || hasBudget(a)}).map(L => { const a = L.a, ind = `style="padding-left:${6 + L.depth * 16}px"`;
+      if (L.par) { const tot = Array.from({length: 12}, (_, i) => L.ids.reduce((s, id) => s + +budgetRow(y, id)[i], 0));
+        return `<tr class="par"><th class="lbl" ${ind}>${esc(a.name)}</th><td class="n sm">${fmt0(sumIds(L.ids, id => yearActual(id, py)))}</td>${tot.map(v => `<td class="n">${v ? fmt0(v) : ''}</td>`).join('')}<td class="n">${fmt0(sum(tot))}</td></tr>`; }
+      const row = budgetRow(y, a.id), mode = modeOf(row);
+      return `<tr><th class="lbl" style="font-weight:${L.depth ? 500 : 600};padding-left:${6 + L.depth * 16}px">${esc(lineName(L))}</th><td class="n sm">${fmt0(yearActual(a.id, py))}</td>
+      ${row.map((v, i) => `<td class="c ${v && v !== mode ? 'diff' : ''}"><input data-k="${a.id}:${i}" value="${v ? fmt0(v) : ''}" inputmode="decimal" aria-label="${esc(aName(a.id))} ${MONTHS[i]}" placeholder="–"></td>`).join('')}
       <td class="n" style="font-weight:700">${fmt0(sum(row))}</td></tr>`; }).join('')}
     <tr class="sub"><th class="lbl">${totLabel}</th><td></td>${totals.map(v => `<td class="n">${fmt0(v)}</td>`).join('')}<td class="n">${fmt0(sum(totals))}</td></tr>`;
   return head('Budget', 'Set an amount for each month — the year total adds up by itself',
@@ -32,6 +37,7 @@ function planView(tabs) {
      <button class="btn sm" data-act="copy-budget">Copy ${py} budget</button>
      <button class="btn sm" data-act="spread">Enter a yearly amount → spread over 12 months</button>
      <button class="btn sm" data-act="increase">Increase all by %</button>
+     ${S.budgets[y] ? `<button class="btn sm danger" data-act="clear-budget">Clear the ${y} budget</button>` : ''}
    </div>
    <section class="row">
      <div class="card kpi"><span class="l">Budgeted income · ${y}</span><span class="v num">${fmt(TI)}</span></div>
@@ -72,10 +78,13 @@ Object.assign(ACTIONS, {
     if (!S.budgets[py]) return toast(`There is no ${py} budget to copy`);
     confirmBox(`Copy the ${py} budget into ${y}?`, `Existing ${y} amounts are replaced.`, 'Copy budget', () => { S.budgets[y] = JSON.parse(JSON.stringify(S.budgets[py])); save(); render(); }, false);
   },
+  'clear-budget': () => {
+    const y = String(ui.budgetYear);
+    confirmBox(`Clear the ${y} budget?`, `Every budget amount for ${y} is removed. You can undo this for a few seconds afterwards.`, 'Clear budget', () => undoable(`${y} budget cleared`, () => { delete S.budgets[y]; }));
+  },
   spread: () => {
-    const cats = accts('income', 'expense');
     openModal(`<div class="mh"><h3>Spread a yearly amount</h3><button class="x" data-close>×</button></div>
-      <div class="mb"><div class="fld"><label for="sp-c">Category</label><select id="sp-c" class="sel">${cats.map(a => `<option value="${a.id}">${esc(a.name)} (${a.type})</option>`).join('')}</select></div>
+      <div class="mb"><div class="fld"><label for="sp-c">Category</label><select id="sp-c" class="sel"><optgroup label="Income">${acctOptions(accts('income'))}</optgroup><optgroup label="Expenses">${acctOptions(accts('expense'))}</optgroup></select></div>
       <div class="fld"><label for="sp-v">Yearly amount for ${ui.budgetYear}</label><input id="sp-v" class="inp num" inputmode="decimal" autofocus></div>
       <p class="muted" style="margin:0;font-size:13px">Split evenly across the 12 months (rounded; any remainder goes in December).</p></div>
       <div class="mf"><div class="r"><button class="btn" data-close>Cancel</button><button class="btn pri" id="sp-ok">Spread</button></div></div>`);
@@ -104,9 +113,12 @@ function varianceData(mode, m) {
   const y = m.slice(0, 4);
   const [fromM, toM] = mode === 'ytd' ? [`${y}-01`, m] : [m, m];
   const from = `${fromM}-01`, to = monthEnd(toM);
-  const row = a => { const b = budgetRange(a.id, fromM, toM), act = movement(a.id, from, to); return {a, b, act}; };
-  return {from, to, fromM, toM, inc: accts('income').map(row).filter(r => r.b || r.act), exp: accts('expense').map(row).filter(r => r.b || r.act)};
+  const B = id => budgetRange(id, fromM, toM), A = id => movement(id, from, to);
+  // one row per account in tree order; a main account's row adds up its sub accounts (par), so totals use the top rows only
+  const rows = list => treeLines(list, {general: a => !!(B(a.id) || A(a.id))}).map(L => ({a: L.a, name: lineName(L), depth: L.depth, par: L.par, b: sumIds(L.ids, B), act: sumIds(L.ids, A)})).filter(r => r.b || r.act);
+  return {from, to, fromM, toM, inc: rows(allAccts('income')), exp: rows(allAccts('expense'))};
 }
+const topRows = rows => rows.filter(r => !r.depth);
 function varRow(r, isInc) {
   const v = r2(r.act - r.b), adverse = isInc ? v < 0 : v > 0, pct = r.b ? Math.abs(v) / r.b * 100 : null;
   const ach = r.b ? r.act / r.b * 100 : null;
@@ -114,7 +126,7 @@ function varRow(r, isInc) {
 }
 function varianceView(tabs) {
   const mode = ui.varMode, m = ui.varMonth, D = varianceData(mode, m);
-  const sum = (l, k) => r2(l.reduce((s, r) => s + r[k], 0));
+  const sum = (l, k) => r2(topRows(l).reduce((s, r) => s + r[k], 0));
   const TI = {b: sum(D.inc, 'b'), act: sum(D.inc, 'act')}, TE = {b: sum(D.exp, 'b'), act: sum(D.exp, 'act')};
   const NP = r2(TI.b - TE.b), NA = r2(TI.act - TE.act);
   const per = mode === 'ytd' ? `${MONTHS[+D.fromM.slice(5) - 1]}–${MONTHS[+D.toM.slice(5) - 1]} ${m.slice(0, 4)}` : MONTHS_L[+m.slice(5) - 1];
@@ -125,20 +137,21 @@ function varianceView(tabs) {
   const table = (label, rows, isInc, T) => `
     <thead><tr><th>${label} · ${esc(S.settings.currency)}</th><th class="n">Budget</th><th class="n">Actual</th><th class="n">Variance</th><th class="n">Var %</th><th class="n">${isInc ? 'Achieved' : 'Used'}</th><th class="hide-m" style="width:120px"></th></tr></thead><tbody>
     ${rows.map(r => { const x = varRow(r, isInc);
-      return `<tr><th style="font-weight:600">${esc(r.a.name)}</th><td class="n">${fmt(r.b)}</td><td class="n">${fmt(r.act)}</td>
+      return `<tr class="${r.par ? 'par' : ''}"><th style="font-weight:${r.depth && !r.par ? 500 : 600};padding-left:${(r.depth ? 6 : 0) + r.depth * 16}px">${esc(r.name)}</th><td class="n">${fmt(r.b)}</td><td class="n">${fmt(r.act)}</td>
       <td class="n ${x.tag === 'A' ? 'bad' : x.tag === 'F' ? 'acc' : ''}">${x.v ? fmt0(Math.abs(x.v)) + ' ' + x.tag : '0'}</td><td class="n">${x.pct == null ? '—' : x.pct.toFixed(1) + '%'}</td>
       <td class="n">${x.ach == null ? '—' : (Math.round(x.ach * 10) / 10) + '%'}</td>
       <td class="hide-m"><div class="bar"><i class="${!isInc && x.ach > 100 ? 'over' : ''}" style="width:${Math.min(100, x.ach || 0)}%"></i></div></td></tr>`; }).join('')}
     ${(() => { const x = varRow(T, isInc); return `<tr class="sub"><th>Total ${label.toLowerCase()}</th><td class="n">${fmt(T.b)}</td><td class="n">${fmt(T.act)}</td><td class="n ${x.tag === 'A' ? 'bad' : x.tag === 'F' ? 'acc' : ''}">${x.v ? fmt0(Math.abs(x.v)) + ' ' + x.tag : '0'}</td><td class="n">${x.pct == null ? '—' : x.pct.toFixed(1) + '%'}</td><td class="n">${x.ach == null ? '—' : Math.round(x.ach) + '%' + (isInc ? '' : ' used')}</td><td class="hide-m"></td></tr>`; })()}
     </tbody>`;
   // narrative
-  const over = D.exp.map(r => ({r, x: varRow(r, false)})).filter(o => o.x.tag === 'A').sort((a, b) => b.x.v - a.x.v);
-  const under = D.exp.map(r => ({r, x: varRow(r, false)})).filter(o => o.x.tag === 'F').sort((a, b) => a.x.v - b.x.v);
-  const incBad = D.inc.map(r => ({r, x: varRow(r, true)})).filter(o => o.x.tag === 'A');
+  const leaf = l => l.filter(r => !r.par);   // name the categories themselves, not their main-account subtotals
+  const over = leaf(D.exp).map(r => ({r, x: varRow(r, false)})).filter(o => o.x.tag === 'A').sort((a, b) => b.x.v - a.x.v);
+  const under = leaf(D.exp).map(r => ({r, x: varRow(r, false)})).filter(o => o.x.tag === 'F').sort((a, b) => a.x.v - b.x.v);
+  const incBad = leaf(D.inc).map(r => ({r, x: varRow(r, true)})).filter(o => o.x.tag === 'A');
   const parts = [];
-  if (over.length) parts.push(over.slice(0, 2).map(o => `<b>${esc(o.r.a.name)}</b> ran <span class="bad">${fmt0(o.x.v)} over</span>`).join(' and ') + '.');
-  if (under.length) parts.push(under.slice(0, 2).map(o => `<b>${esc(o.r.a.name)}</b> came in <span class="acc">${fmt0(-o.x.v)} under</span>`).join(' and ') + '.');
-  if (incBad.length) parts.push(incBad.map(o => `<b>${esc(o.r.a.name)}</b> was ${fmt0(-o.x.v)} below the plan`).join(', ') + '.');
+  if (over.length) parts.push(over.slice(0, 2).map(o => `<b>${esc(aName(o.r.a.id))}</b> ran <span class="bad">${fmt0(o.x.v)} over</span>`).join(' and ') + '.');
+  if (under.length) parts.push(under.slice(0, 2).map(o => `<b>${esc(aName(o.r.a.id))}</b> came in <span class="acc">${fmt0(-o.x.v)} under</span>`).join(' and ') + '.');
+  if (incBad.length) parts.push(incBad.map(o => `<b>${esc(aName(o.r.a.id))}</b> was ${fmt0(-o.x.v)} below the plan`).join(', ') + '.');
   const noBudget = !TE.b && !TI.b;
   return head('Budget', 'How each month went against the plan',
     `${tabs}<div class="tabs"><button class="${mode === 'month' ? 'on' : ''}" data-act="vmode" data-v="month">Month</button><button class="${mode === 'ytd' ? 'on' : ''}" data-act="vmode" data-v="ytd">Year to date</button></div>${monthSelect('varMonth', m)}

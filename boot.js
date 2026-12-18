@@ -17,7 +17,7 @@ const VIEWS = {
 
 // keyboard shortcut: N = new entry (when not typing)
 document.addEventListener('keydown', e => {
-  if (!S || $('#modal-root').innerHTML || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!S || AppLock.blocking() || $('#modal-root').innerHTML || e.ctrlKey || e.metaKey || e.altKey) return;
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
   if (e.key === 'n' || e.key === 'N') { e.preventDefault(); ACTIONS.new(); }
 });
@@ -26,8 +26,12 @@ S = load();
 if (S) S = Object.assign(blankBook(), S);   // fill any fields added in newer versions
 const start = location.hash.slice(1);
 if (VIEWS[start]) ui.view = start;
+AppLock.init();      // the login screen comes first
 render();
 Cloud.start();
+Backup.init();
+// ask the browser to keep Cashbook's saved data even when the device runs low on space
+navigator.storage?.persist?.().catch(() => {});
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
