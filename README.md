@@ -75,6 +75,13 @@ Open it on the device and tap **Install Cashbook**:
 
 Inside the app, an **Install** button also appears in the phone top bar and the PC sidebar whenever the browser can install it.
 
+### Android APK file
+Direct download: **https://ujithskbj-source.github.io/cashbook/download/Cashbook.apk** (2 MB, Android 7 or newer)
+
+You can keep this file or share it. Open it on the phone, allow **Install unknown apps** if Android asks, and tap **Install**. The APK opens the hosted app and updates itself with it, so you install the file only once.
+
+The APK was built with PWABuilder (Microsoft's open-source tool). The `android/` folder holds the full package: the APK, the `.aab` file for the Google Play Store, and the **signing key**. It stays in this Google Drive folder and isn't uploaded to GitHub. Keep `android/package/signing.keystore` and `signing-key-info.txt` safe. Any future update of the APK, or a Play Store listing, must be signed with the same key, or phones will refuse to update it.
+
 The app is hosted on GitHub Pages from this folder. Pushing a change publishes it, and installed copies update themselves the next time they open online. Include `firebase-config.js` once it has your settings: those values aren't secret, because the security rules protect the data.
 
 Once sync is on, use the hosted address on the PC as well. If you open `index.html` by double-clicking and sign-in or sync doesn't work there, that's the browser restricting local files; the hosted address avoids it.

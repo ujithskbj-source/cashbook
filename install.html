@@ -65,6 +65,21 @@
     <p class="status" id="status">Checking your device…</p>
   </section>
 
+  <section class="card" id="apk">
+    <h2>Android app file (APK)</h2>
+    <p style="margin:0 0 14px;font-size:14px;color:#D3DEE3">Want a file you can keep, or share by WhatsApp or Bluetooth? Download the Cashbook APK and open it to install.</p>
+    <a class="btn pri" href="download/Cashbook.apk" download="Cashbook.apk" style="height:52px;font-size:16px">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.87 3.23a11.4 11.4 0 0 0-9.82 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg>
+      Download Cashbook.apk · 2 MB
+    </a>
+    <ol style="margin-top:14px">
+      <li>Tap <b>Download</b>, then open <b>Cashbook.apk</b> from the notification or your <b>Files</b> app.</li>
+      <li>If Android asks, allow <b>Install unknown apps</b> for Chrome (or Files), then go back.</li>
+      <li>Tap <b>Install</b>. Play Protect may warn that the app isn't from the Play Store: tap <b>More details › Install anyway</b>.</li>
+    </ol>
+    <p class="note">Android 7 or newer. Version 1.0 · package io.github.ujithskbj_source.cashbook. The app opens Cashbook online and updates itself, so you only install the file once.</p>
+  </section>
+
   <section class="card" id="steps">
     <h2>How to install</h2>
     <div class="tabs" role="tablist">
@@ -120,6 +135,7 @@ function show(p) {
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.p));
 show(isIOS ? 'iphone' : isAndroid ? 'android' : 'pc');
+if (isIOS) $('#apk').classList.add('hidden');   // APK files only install on Android
 
 function installed() {
   btn.disabled = false; label.textContent = 'Open Cashbook';
