@@ -164,8 +164,45 @@ table.t{width:100%;border-collapse:separate;border-spacing:0}
 .welcome h1{font-family:'Space Grotesk',sans-serif;font-size:34px;margin:0}
 
 /* mobile */
-.bottom,.fab,.mtop{display:none}
+.bottom,.fab,.mtop,.show-m,.show-mi{display:none}
 @media (max-width:860px){
+  .show-m{display:table-cell}.show-mi{display:inline}
+  /* 16px text in fields stops iPhones zooming in whenever a box is tapped */
+  input.inp,select.sel,textarea.inp,.bgrid td.c input,.den .inp,.jl .inp,.jl .sel{font-size:16px}
+  .btn{height:38px;padding:0 12px;font-size:13.5px}
+  .head{gap:10px}
+  .head p{font-size:13px}
+  .tools{gap:8px}
+  .tools select.sel{max-width:100%}
+  .row{gap:10px}
+  .card{padding:14px 13px;border-radius:12px}
+  /* summary figures two to a row */
+  .kpi{flex:1 1 calc(50% - 5px);padding:12px;gap:4px}
+  .kpi .l{font-size:12px}
+  .kpi .v{font-size:17px!important;overflow-wrap:anywhere}
+  .kpi .s{font-size:11px}
+  .big{font-size:22px}
+  /* tighter tables */
+  .t th,.t td{padding:8px 4px;font-size:12.5px}
+  .t th:first-child,.t td:first-child{padding-left:2px}
+  .t th:last-child,.t td:last-child{padding-right:2px}
+  .tw{margin:0 -9px;padding:0 4px}
+  .t td.wrapm{white-space:normal}
+  .t td.desc{max-width:none;min-width:80px}
+  .t thead th{font-size:10.5px;white-space:normal}
+  .bgrid th.lbl{min-width:112px;max-width:130px;white-space:normal}
+  .bgrid td.c input{width:84px}
+  /* report picker becomes a sideways strip of report names */
+  .rlist{flex-direction:row;overflow-x:auto;padding:6px;gap:4px;-webkit-overflow-scrolling:touch}
+  .rlist .sec{display:none}
+  .rlist button{width:auto;flex:none;white-space:nowrap;padding:8px 12px;border-radius:999px}
+  .paper .ph h3{font-size:18px}
+  .jl{grid-template-columns:1fr 84px 84px 32px;gap:6px}
+  .den{grid-template-columns:70px 1fr 100px}
+  .welcome{margin:3vh auto}
+  .welcome h1{font-size:28px}
+  .mtop{padding-top:calc(12px + env(safe-area-inset-top))}
+  .side{padding-top:calc(20px + env(safe-area-inset-top))}
   .side{position:fixed;left:0;top:0;z-index:40;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 40px rgba(0,0,0,.4)}
   .side.open{transform:none}
   .scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:39}

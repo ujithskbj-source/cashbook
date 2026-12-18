@@ -1,6 +1,9 @@
 /* Cashbook — cash in hand, bank accounts & reconciliation, masters, settings, welcome */
 'use strict';
 
+// phone-only column: one signed amount in place of the separate in / out columns
+const amtCell = v => `<td class="n show-m ${v > 0 ? 'acc' : ''}">${v > 0 ? '+' : '−'}${fmt(Math.abs(v))}</td>`;
+
 /** running ledger of one account over a period: [{t, v, bal}] plus opening */
 function ledger(id, from, to) {
   const open = from ? balance(id, prevDay(from)) : (+acct(id).opening || 0);
@@ -35,14 +38,14 @@ function cashView() {
       <div class="card kpi"><span class="l">Cash out</span><span class="v num expc">${fmt(outT)}</span><span class="s muted">Spent in cash</span></div>
     </div>
     <section class="card"><div class="ch"><h2>Cash book · ${mLabel(m, true)}</h2>${isLocked(f) ? '<span class="tag">🔒 Closed</span>' : ''}</div>
-    <div class="tw"><table class="t"><thead><tr><th>Date</th><th>Description</th><th class="hide-m">Category / account</th><th class="n">In</th><th class="n">Out</th><th class="n">Balance</th></tr></thead><tbody>
-      <tr class="sub"><td>${dShort(f)}</td><td>Balance brought forward</td><td class="hide-m"></td><td class="n"></td><td class="n"></td><td class="n">${fmt(L.open)}</td></tr>
+    <div class="tw"><table class="t"><thead><tr><th>Date</th><th>Description</th><th class="hide-m">Category / account</th><th class="n hide-m">In</th><th class="n hide-m">Out</th><th class="n show-m">Amount</th><th class="n">Balance</th></tr></thead><tbody>
+      <tr class="sub"><td>${dShort(f)}</td><td>Balance brought forward</td><td class="hide-m"></td><td class="n hide-m"></td><td class="n hide-m"></td><td class="show-m"></td><td class="n">${fmt(L.open)}</td></tr>
       ${L.rows.map(r => `<tr class="click" data-act="edit" data-id="${r.t.id}"><td style="white-space:nowrap">${dShort(r.t.date)}</td><td class="desc">${esc(txDesc(r.t))}</td><td class="sm hide-m">${esc(counterpart(r.t, c.id))}</td>
-        <td class="n acc">${r.v > 0 ? fmt(r.v) : ''}</td><td class="n">${r.v < 0 ? fmt(-r.v) : ''}</td><td class="n" style="font-weight:600">${fmt(r.bal)}</td></tr>`).join('')}
-    </tbody><tfoot><tr class="tot"><td colspan="2">Balance carried forward</td><td class="hide-m"></td><td class="n">${fmt(inT)}</td><td class="n">${fmt(outT)}</td><td class="n">${fmt(L.close)}</td></tr></tfoot></table></div></section>`; }).join('') +
+        <td class="n acc hide-m">${r.v > 0 ? fmt(r.v) : ''}</td><td class="n hide-m">${r.v < 0 ? fmt(-r.v) : ''}</td>${amtCell(r.v)}<td class="n" style="font-weight:600">${fmt(r.bal)}</td></tr>`).join('')}
+    </tbody><tfoot><tr class="tot"><td colspan="2">Balance carried forward</td><td class="hide-m"></td><td class="n hide-m">${fmt(inT)}</td><td class="n hide-m">${fmt(outT)}</td><td class="show-m"></td><td class="n">${fmt(L.close)}</td></tr></tfoot></table></div></section>`; }).join('') +
   `<section class="card"><div class="ch"><h2>Cash counts</h2><button class="link" data-act="count">Count now</button></div>
     ${counts.length ? `<div class="tw"><table class="t"><thead><tr><th>Date</th><th class="n">Book balance</th><th class="n">Counted</th><th class="n">Difference</th></tr></thead><tbody>
-    ${counts.map(c => { const dif = r2(c.counted - c.book); return `<tr><td>${dLabel(c.date)}</td><td class="n">${fmt(c.book)}</td><td class="n">${fmt(c.counted)}</td><td class="n ${dif ? 'bad' : 'acc'}">${dif ? fmt(dif) + (c.adjusted ? ' · adjusted' : '') : '✓ agrees'}</td></tr>`; }).join('')}
+    ${counts.map(c => { const dif = r2(c.counted - c.book); return `<tr><td style="white-space:nowrap"><span class="hide-m">${dLabel(c.date)}</span><span class="show-mi">${dShort(c.date)}</span></td><td class="n">${fmt(c.book)}</td><td class="n">${fmt(c.counted)}</td><td class="n wrapm ${dif ? 'bad' : 'acc'}">${dif ? fmt(dif) + (c.adjusted ? ' <span class="sm">· adjusted</span>' : '') : '✓ agrees'}</td></tr>`; }).join('')}
     </tbody></table></div>` : '<span class="muted">Count the cash in your wallet at least once a month. Any difference can be posted as cash over/short.</span>'}
   </section>`;
 }
@@ -109,12 +112,12 @@ function banksView() {
   <div class="row">
     <section class="card" style="flex:2 1 480px">
       <div class="ch"><h2>${esc(b.name)} · transactions</h2><select class="sel" data-set="bankMonth" aria-label="Month">${monthsWithData().map(x => `<option value="${x}" ${x === m ? 'selected' : ''}>${mLabel(x, true)}</option>`).join('')}</select></div>
-      <div class="tw"><table class="t"><thead><tr><th>Date</th><th>Description</th><th class="n">Deposits</th><th class="n">Withdrawals</th><th class="n">Balance</th><th title="Cleared on statement">✓</th></tr></thead><tbody>
-        <tr class="sub"><td>${dShort(f)}</td><td>Opening balance</td><td></td><td></td><td class="n">${fmt(L.open)}</td><td></td></tr>
+      <div class="tw"><table class="t"><thead><tr><th>Date</th><th>Description</th><th class="n hide-m">Deposits</th><th class="n hide-m">Withdrawals</th><th class="n show-m">Amount</th><th class="n">Balance</th><th title="Cleared on statement">✓</th></tr></thead><tbody>
+        <tr class="sub"><td>${dShort(f)}</td><td>Opening balance</td><td class="hide-m"></td><td class="hide-m"></td><td class="show-m"></td><td class="n">${fmt(L.open)}</td><td></td></tr>
         ${L.rows.map(r => `<tr><td style="white-space:nowrap" class="click" data-act="edit" data-id="${r.t.id}">${dShort(r.t.date)}</td><td class="desc click" data-act="edit" data-id="${r.t.id}" style="cursor:pointer">${esc(txDesc(r.t))}<div class="sm">${esc(counterpart(r.t, b.id))}</div></td>
-          <td class="n acc">${r.v > 0 ? fmt(r.v) : ''}</td><td class="n">${r.v < 0 ? fmt(-r.v) : ''}</td><td class="n" style="font-weight:600">${fmt(r.bal)}</td>
-          <td>${r.t.clr?.[b.id] ? '<span class="acc" title="Cleared">✓</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No transactions this month.</td></tr>'}
-      </tbody><tfoot><tr class="tot"><td colspan="4">Closing balance</td><td class="n">${fmt(L.close)}</td><td></td></tr></tfoot></table></div>
+          <td class="n acc hide-m">${r.v > 0 ? fmt(r.v) : ''}</td><td class="n hide-m">${r.v < 0 ? fmt(-r.v) : ''}</td>${amtCell(r.v)}<td class="n" style="font-weight:600">${fmt(r.bal)}</td>
+          <td>${r.t.clr?.[b.id] ? '<span class="acc" title="Cleared">✓</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No transactions this month.</td></tr>'}
+      </tbody><tfoot><tr class="tot"><td colspan="2">Closing balance</td><td class="hide-m"></td><td class="hide-m"></td><td class="show-m"></td><td class="n">${fmt(L.close)}</td><td></td></tr></tfoot></table></div>
     </section>
     <section class="card" style="flex:1 1 340px">
       <div class="ch"><h2>Reconcile with statement</h2>${rec.through ? `<span class="tag">Last: ${dShort(rec.through)}</span>` : ''}</div>

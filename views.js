@@ -151,7 +151,7 @@ function listView(key) {
   if (L.kind === 'journal') {
     return head(L.title, L.sub, tools) + `<section class="card"><div class="tw"><table class="t"><thead><tr><th>Date</th><th>Narration</th><th>Account</th><th class="n">Debit</th><th class="n">Credit</th></tr></thead><tbody>
       ${list.map(t => (t.lines || []).map((l, i) => `<tr class="click" data-act="edit" data-id="${t.id}">
-        <td style="white-space:nowrap">${i ? '' : dLabel(t.date)}${!i && isLocked(t.date) ? ' <span class="lock">🔒</span>' : ''}</td><td class="desc">${i ? '' : esc(t.note || '')}</td>
+        <td style="white-space:nowrap">${i ? '' : `<span class="hide-m">${dLabel(t.date)}</span><span class="show-mi">${dShort(t.date)}</span>`}${!i && isLocked(t.date) ? ' <span class="lock">🔒</span>' : ''}</td><td class="desc">${i ? '' : esc(t.note || '')}</td>
         <td>${+l.cr ? '&nbsp;&nbsp;&nbsp;&nbsp;' : ''}${esc(aName(l.acct))}</td><td class="n">${+l.dr ? fmt(l.dr) : ''}</td><td class="n">${+l.cr ? fmt(l.cr) : ''}</td></tr>`).join('')).join('')}
       </tbody></table></div></section>`;
   }
