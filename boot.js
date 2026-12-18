@@ -34,7 +34,20 @@ Backup.init();
 navigator.storage?.persist?.().catch(() => {});
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const hadWorker = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Self-update: an app left open (a phone keeps it in the background for days) checks for a newer version
+  // whenever it comes back on screen and every 30 minutes. When one arrives it reloads at a safe moment:
+  // never with an entry form open or while typing. Everything saved stays: it is in this device and the cloud.
+  let updateReady = false;
+  const typing = () => { const el = document.activeElement;
+    return !!$('#modal-root')?.innerHTML || (['INPUT', 'SELECT', 'TEXTAREA'].includes(el?.tagName) && !!el.value); };
+  const reloadIfSafe = () => { if (updateReady && (document.hidden || !typing())) { updateReady = false; location.reload(); } };
+  const checkForUpdate = () => navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadWorker) { updateReady = true; reloadIfSafe(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); reloadIfSafe(); });
+  setInterval(() => { checkForUpdate(); reloadIfSafe(); }, 30 * 60000);
+  setInterval(reloadIfSafe, 20000);
 }
 
 // "Install app" button: shown only when the browser offers to install Cashbook (Chrome / Edge, Android / Windows)

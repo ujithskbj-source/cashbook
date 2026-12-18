@@ -85,7 +85,8 @@ window.AppLock = (() => {
   function frame(inner) {
     document.body.classList.add('locked');
     root().innerHTML = `<div class="lock-bg"><form class="lock-card" autocomplete="on" onsubmit="return false">
-      <div class="lock-brand">${logoSvg(52)}<div><b>Cashbook</b><span>Personal Finance</span></div></div>${inner}</form></div>`;
+      <div class="lock-brand">${logoSvg(52)}<div><b>Cashbook</b><span>Personal Finance</span></div></div>${inner}
+      <div class="lk-ver">Version ${APP_VERSION}${Cloud.enabled ? ' · cloud sync' : ' · this device only'}</div></form></div>`;
   }
   const fld = (id, label, type, val, ac) => `<div class="fld"><label for="${id}">${label}</label><input id="${id}" name="${id}" class="inp" type="${type}" value="${esc(val || '')}" autocomplete="${ac}" ${type === 'email' ? 'inputmode="email" autocapitalize="none"' : ''} spellcheck="false"></div>`;
   function show() {
