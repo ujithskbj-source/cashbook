@@ -232,3 +232,9 @@ table.t{width:100%;border-collapse:separate;border-spacing:0}
   .card{border:0;padding:0;background:#fff}
   .paper{padding:0}
 }
+
+/* install buttons */
+.side .btn.inst{width:100%;justify-content:center;background:#06292D;color:#E6FBFC;border:0}
+.side .btn.inst:hover{background:#0B3A40}
+.side .btn.inst svg{width:18px;height:18px}
+.mtop .inst-m{margin-left:auto}

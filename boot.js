@@ -32,3 +32,12 @@ Cloud.start();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+// "Install app" button: shown only when the browser offers to install Cashbook (Chrome / Edge, Android / Windows)
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.installPrompt = e; if (S) render(); });
+window.addEventListener('appinstalled', () => { window.installPrompt = null; if (S) render(); toast('Cashbook is installed'); });
+ACTIONS.install = async () => {
+  const p = window.installPrompt; if (!p) return;
+  p.prompt(); const r = await p.userChoice;
+  if (r.outcome === 'accepted') { window.installPrompt = null; render(); }
+};

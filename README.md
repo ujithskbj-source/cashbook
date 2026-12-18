@@ -65,8 +65,17 @@ Cloud sync uses Google Firebase, which is free at this size (the free plan allow
 
 Then open Cashbook and go to Settings › Cloud sync.
 
-### Using it on your phone
-Put these files on a free web host, the same way Stockbook is on GitHub Pages. Include `firebase-config.js` once it has your settings: those values aren't secret, because the security rules protect the data. On the phone, open the address and choose **Add to Home Screen** (iPhone, Safari) or **Install app** (Android, Chrome).
+### Installing the app (phone and PC)
+Install link: **https://ujithskbj-source.github.io/cashbook/install.html**
+
+Open it on the device and tap **Install Cashbook**:
+- **Android (Chrome):** Cashbook is added to the home screen and the app list.
+- **Windows (Edge or Chrome):** it gets its own window and a Start menu entry, and you can pin it to the taskbar.
+- **iPhone:** the page shows the Safari steps (Share › **Add to Home Screen**).
+
+Inside the app, an **Install** button also appears in the phone top bar and the PC sidebar whenever the browser can install it.
+
+The app is hosted on GitHub Pages from this folder. Pushing a change publishes it, and installed copies update themselves the next time they open online. Include `firebase-config.js` once it has your settings: those values aren't secret, because the security rules protect the data.
 
 Once sync is on, use the hosted address on the PC as well. If you open `index.html` by double-clicking and sign-in or sync doesn't work there, that's the browser restricting local files; the hosted address avoids it.
 

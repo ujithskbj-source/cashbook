@@ -206,6 +206,7 @@ const ic = {
   masters: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   more: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  install: '<path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/>',
 };
 const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic[k]}</svg>`;
 const NAV = [
@@ -257,6 +258,7 @@ function render() {
       ${NAV.map(n => n.length === 1 ? `<span class="sec">${esc(n[0])}</span>` :
         `<a class="nav ${v === n[0] ? 'on' : ''}" data-go="${n[0]}" ${v === n[0] ? 'aria-current="page"' : ''}>${svg(n[2])}${n[1]}</a>`).join('')}
       <div class="foot">
+        ${window.installPrompt ? `<button class="btn inst" data-act="install">${svg('install')}Install app</button>` : ''}
         <div class="seg2" role="group" aria-label="Theme">
           <button class="${S.settings.theme !== 'light' ? 'on' : ''}" data-act="theme" data-v="dark">Dark</button>
           <button class="${S.settings.theme === 'light' ? 'on' : ''}" data-act="theme" data-v="light">Light</button>
@@ -265,7 +267,7 @@ function render() {
       </div>
     </nav>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column">
-      <div class="mtop"><button class="x" data-act="side-open" aria-label="Menu">☰</button>${logoSvg(28)}<b>${esc(S.name)}</b></div>
+      <div class="mtop"><button class="x" data-act="side-open" aria-label="Menu">☰</button>${logoSvg(28)}<b>${esc(S.name)}</b>${window.installPrompt ? '<button class="btn sm pri inst-m" data-act="install">Install</button>' : ''}</div>
       <main id="main">${VIEWS[v]()}</main>
     </div>
     <button class="fab" data-act="new" aria-label="New entry">+</button>

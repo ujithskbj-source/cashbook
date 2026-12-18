@@ -1,6 +1,10 @@
 {
   "name": "Cashbook — Personal Finance",
   "short_name": "Cashbook",
+  "id": "./index.html",
+  "description": "Personal cash and finance manager: cash in hand, bank accounts, budget and reports.",
+  "categories": ["finance", "productivity"],
+  "lang": "en",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

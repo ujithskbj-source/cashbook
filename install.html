@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Install Cashbook</title>
+<meta name="description" content="Install Cashbook, a personal cash and finance manager, on your phone or PC.">
+<meta name="theme-color" content="#0A6874">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icon-small.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{font:15px/1.5 Inter,system-ui,sans-serif;color:#E9EEF2;background:radial-gradient(120% 80% at 20% 0%,#15616A 0%,#0B2E33 55%,#071A1D 100%) fixed;-webkit-font-smoothing:antialiased;
+       padding:max(28px,env(safe-area-inset-top)) 18px max(28px,env(safe-area-inset-bottom))}
+  .wrap{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+  .hero{text-align:center;padding:18px 0 4px}
+  .hero img{width:112px;height:112px;border-radius:25px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+  h1{font:700 34px/1.1 'Space Grotesk',Inter,sans-serif;margin:18px 0 6px;letter-spacing:-.01em}
+  .tag{color:#A9C3C8;margin:0}
+  .card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:20px;backdrop-filter:blur(6px)}
+  .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:56px;border:0;border-radius:14px;font:700 17px Inter,sans-serif;cursor:pointer;text-decoration:none}
+  .btn.pri{background:#22C3CF;color:#06292D;box-shadow:0 8px 24px rgba(34,195,207,.35)}
+  .btn.pri:active{transform:translateY(1px)}
+  .btn.pri[disabled]{opacity:.55;cursor:default;box-shadow:none}
+  .btn.ghost{background:transparent;color:#5FE0EA;border:1.5px solid rgba(95,224,234,.45);height:48px;font-size:15px;margin-top:10px}
+  .btn svg{width:22px;height:22px}
+  .status{text-align:center;font-size:13px;color:#A9C3C8;margin:12px 0 0;min-height:20px}
+  .ok{color:#5FE0EA;font-weight:600}
+  .feat{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+  .feat li{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:#D3DEE3}
+  .feat b{color:#fff;font-weight:600}
+  .feat i{flex:none;width:30px;height:30px;border-radius:9px;background:rgba(34,195,207,.16);color:#5FE0EA;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px}
+  h2{font:600 16px Inter,sans-serif;margin:0 0 12px;color:#fff}
+  ol{margin:0;padding-left:22px;display:grid;gap:8px;font-size:14px;color:#D3DEE3}
+  ol b{color:#fff}
+  .k{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;padding:0 6px;border-radius:6px;background:rgba(255,255,255,.12);font-size:13px;font-weight:600;color:#fff;vertical-align:middle}
+  .k svg{width:15px;height:15px}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{flex:1;height:36px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#A9C3C8;font:600 13px Inter,sans-serif;cursor:pointer}
+  .tabs button.on{background:rgba(34,195,207,.18);border-color:#22C3CF;color:#5FE0EA}
+  .note{font-size:12.5px;color:#93AEB4;margin:12px 0 0}
+  .foot{text-align:center;font-size:12px;color:#6F8D93}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <img src="icon-512.png" alt="Cashbook app icon">
+    <h1>Cashbook</h1>
+    <p class="tag">Personal cash &amp; finance manager</p>
+  </header>
+
+  <section class="card">
+    <button class="btn pri" id="install" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>
+      <span id="install-label">Install Cashbook</span>
+    </button>
+    <a class="btn ghost" href="index.html" id="open">Open in the browser instead</a>
+    <p class="status" id="status">Checking your device…</p>
+  </section>
+
+  <section class="card" id="steps">
+    <h2>How to install</h2>
+    <div class="tabs" role="tablist">
+      <button data-p="android">Android</button><button data-p="iphone">iPhone / iPad</button><button data-p="pc">Windows PC</button>
+    </div>
+    <ol data-p="android">
+      <li>Open this page in <b>Chrome</b>. If you came from WhatsApp or Facebook, tap <span class="k">⋮</span> and choose <b>Open in Chrome</b>.</li>
+      <li>Tap <b>Install Cashbook</b> above, then <b>Install</b>.</li>
+      <li>No button? Tap <span class="k">⋮</span> at the top right and choose <b>Install app</b> (or <b>Add to Home screen</b>).</li>
+      <li>Cashbook appears on your home screen and in your app list.</li>
+    </ol>
+    <ol data-p="iphone">
+      <li>Open this page in <b>Safari</b>.</li>
+      <li>Tap the Share button <span class="k"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span> at the bottom of the screen.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      <li>Open Cashbook from its new icon. It runs full screen, like any app.</li>
+    </ol>
+    <ol data-p="pc">
+      <li>Open this page in <b>Microsoft Edge</b> or <b>Google Chrome</b>.</li>
+      <li>Click <b>Install Cashbook</b> above, then <b>Install</b>.</li>
+      <li>No button? Click the install icon <span class="k">⊕</span> at the right end of the address bar, or the browser menu › <b>Apps</b> › <b>Install Cashbook</b>.</li>
+      <li>Cashbook opens in its own window and is added to the Start menu. You can pin it to the taskbar.</li>
+    </ol>
+    <p class="note">Already using Cashbook in a browser or from the old desktop shortcut? Your books are kept per browser. Move them once with <b>Settings › Download backup</b>, then <b>Restore from backup</b> in the installed app, or turn on cloud sync.</p>
+  </section>
+
+  <section class="card">
+    <ul class="feat">
+      <li><i>₨</i><span><b>Cash in hand and bank accounts</b>, with cash counts and bank reconciliation</span></li>
+      <li><i>◔</i><span><b>Monthly budget</b> and Budget vs Actual</span></li>
+      <li><i>▤</i><span><b>Proper reports</b>: P&amp;L, net worth, trial balance, cash book and more</span></li>
+      <li><i>✓</i><span><b>Works offline.</b> Your data stays on your device unless you turn on cloud sync</span></li>
+    </ul>
+  </section>
+
+  <p class="foot">Free · No sign-up needed · Updates itself when you're online</p>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const ua = navigator.userAgent;
+const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+const inApp = /FBAN|FBAV|Instagram|Line\/|; wv\)/.test(ua);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const btn = $('#install'), label = $('#install-label'), status = $('#status');
+let prompt = null;
+
+function show(p) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  document.querySelectorAll('ol[data-p]').forEach(o => o.classList.toggle('hidden', o.dataset.p !== p));
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.p));
+show(isIOS ? 'iphone' : isAndroid ? 'android' : 'pc');
+
+function installed() {
+  btn.disabled = false; label.textContent = 'Open Cashbook';
+  btn.onclick = () => location.href = 'index.html';
+  status.innerHTML = '<span class="ok">✓ Cashbook is installed on this device.</span>';
+  $('#open').classList.add('hidden');
+}
+
+if (standalone) installed();
+else if (isIOS) {
+  btn.disabled = false; label.textContent = 'Show me how';
+  btn.onclick = () => $('#steps').scrollIntoView({behavior: 'smooth'});
+  status.textContent = 'On iPhone, apps like this are added from Safari’s Share menu.';
+} else if (inApp) {
+  status.textContent = 'Open this page in Chrome to install: tap ⋮ › Open in Chrome.';
+} else {
+  status.textContent = 'Getting ready…';
+  setTimeout(() => { if (!prompt && !standalone) status.textContent = 'If the button stays grey, use your browser menu: see the steps below.'; }, 4000);
+}
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); prompt = e;
+  btn.disabled = false; label.textContent = 'Install Cashbook';
+  status.textContent = 'Free · about 1 MB · no app store needed';
+  btn.onclick = async () => {
+    prompt.prompt();
+    const r = await prompt.userChoice; prompt = null;
+    if (r.outcome === 'accepted') status.innerHTML = '<span class="ok">Installing… Cashbook will appear on your home screen / Start menu.</span>';
+    else { status.textContent = 'Not installed. You can install any time from this page.'; btn.disabled = true; }
+  };
+});
+window.addEventListener('appinstalled', installed);
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

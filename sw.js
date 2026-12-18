@@ -1,7 +1,7 @@
 // Cashbook service worker — network first, cached copy when offline.
 // Online you always get the newest app files; offline the last copy opens.
-const CACHE = 'cashbook-2';
-const FILES = ['./', './index.html', './styles.css', './app.js', './views.js', './accounts.js', './budget.js', './reports.js', './cloud.js', './boot.js', './firebase-config.js',
+const CACHE = 'cashbook-3';
+const FILES = ['./', './index.html', './install.html', './styles.css', './app.js', './views.js', './accounts.js', './budget.js', './reports.js', './cloud.js', './boot.js', './firebase-config.js',
   './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-firestore-compat.js',
   './manifest.webmanifest', './icon.svg', './icon-small.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './favicon-32.png'];
 
