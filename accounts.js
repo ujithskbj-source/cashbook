@@ -303,7 +303,7 @@ function settingsView() {
     </section>
     <section class="card" style="flex:1 1 340px"><h2>Start over</h2>
       <p class="muted" style="margin:0;font-size:13px">Download a backup first. These can't be undone.</p>
-      <div class="tools"><button class="btn" data-act="load-sample">Replace with sample data</button><button class="btn danger" data-act="wipe">Delete all my data</button></div>
+      <div class="tools"><button class="btn" data-act="load-sample">Replace with sample data</button><button class="btn danger" data-act="wipe">Delete all my data${Cloud.signedIn ? ' on every device' : ''}</button></div>
     </section>
   </div>`;
 }
@@ -319,10 +319,17 @@ Object.assign(ACTIONS, {
   reopen: d => confirmBox(`Reopen ${mLabel(d.m, true)}?`, 'Entries in this month can be changed again. Close it again when you are done.', 'Reopen', () => { S.closed = S.closed.filter(x => x !== d.m); save(); toast(`${mLabel(d.m, true)} reopened`); render(); }, false),
   'load-sample': () => confirmBox('Replace with sample data?', 'All your current entries, accounts and budgets will be replaced by sample data' +
     (Cloud.signedIn ? ' — on every device, because cloud sync is on.' : '.'), 'Replace', () => { S = sampleBook(); save(); go('dashboard'); }),
-  wipe: () => confirmBox('Delete all data?', Cloud.signedIn
-    ? 'This device is signed out of cloud sync and its copy is deleted. Your cloud copy is kept, so you can sign in again to get it back.'
-    : 'Every entry, account, budget and setting in this browser will be deleted. Your Google Drive backup files are kept. This cannot be undone.',
-    'Delete everything', async () => { if (Cloud.signedIn) await Cloud.signOut(); localStorage.removeItem(KEY); S = null; render(); }),
+  // With cloud sync on, emptying the books here sends a "deleted" mark for every record, so the phone,
+  // the PC and the cloud all end up empty together. The login stays; Cashbook starts again with its starter accounts.
+  wipe: () => Cloud.signedIn
+    ? confirmBox('Delete all data on every device?', 'Every entry, account, budget, cash count, reconciliation and closed month will be deleted: on this device, on your other devices and in the cloud. Your login stays, and Cashbook starts again with its starter accounts. <b>This cannot be undone.</b>',
+      'Delete everything', () => {
+        const keep = S.settings || {};
+        S = blankBook(); S.settings.theme = keep.theme || 'dark'; S.settings.currency = keep.currency || 'LKR';
+        save(); go('dashboard'); toast('All data deleted on every device. Cashbook is ready for your own entries.');
+      })
+    : confirmBox('Delete all data?', 'Every entry, account, budget and setting in this browser will be deleted. Your Google Drive backup files are kept. This cannot be undone.',
+      'Delete everything', () => { localStorage.removeItem(KEY); S = null; render(); }),
   'export-csv': () => {
     const rows = [['Date', 'Type', 'Description', 'Account', 'Debit', 'Credit', 'Note']];
     sortedTx(S.txns).forEach(t => postings(t).forEach(p => rows.push([t.date, t.kind, txDesc(t), aName(p.a), p.v > 0 ? p.v : '', p.v < 0 ? -p.v : '', t.note || ''])));

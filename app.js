@@ -5,7 +5,7 @@
 'use strict';
 
 const KEY = 'cashbook-v1' + (window.CASHBOOK_PROFILE || '');   // profile suffix is only used by tests
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.1.2';
 const ONLINE_URL = 'https://ujithskbj-source.github.io/cashbook/';
 const LOCAL_FILE = location.protocol === 'file:';   // opened by double-clicking index.html
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
