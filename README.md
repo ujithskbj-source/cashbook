@@ -86,8 +86,10 @@ With cloud sync on, log in with the same username (email) and password on the PC
 - The first time a device that already has books logs in, Cashbook asks what to do. **Merge both (recommended)** keeps every entry from both. **Other choices…** lets you keep only one copy.
 - **Log out** (Settings › Login & security) keeps the books on that device and in the cloud.
 
-### One-time setup (about 10 minutes, free)
-Cloud sync uses Google Firebase, which is free at this size (50,000 reads and 20,000 writes a day). Do this once on the PC:
+### One-time setup (done)
+Cloud sync is set up in the Firebase project **Cashbook** (`cashbook-79cae`, database in asia-south1 Mumbai, free Spark plan) in your Google account. Manage it at **console.firebase.google.com**. The steps below are kept for reference, for example to set it up again in another project.
+
+Cloud sync uses Google Firebase, which is free at this size (50,000 reads and 20,000 writes a day). The steps:
 
 1. Go to **console.firebase.google.com**, sign in with your Google account, and click **Create a project**. Name it, for example, `cashbook`. Google Analytics isn't needed.
 2. **Build › Authentication › Get started › Email/Password**: switch on **Email/Password**, then Save.

@@ -12,5 +12,12 @@
    };
 
    These values are not secret: the security rules in firestore.rules decide who can read what.
-   Leave it as null to keep everything on this device only. */
-window.FIREBASE_CONFIG = null;
+   Set it to null to keep everything on this device only. */
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDLipBG9Q-z8KP3oHA9QfwEMReGDETNy34",
+  authDomain: "cashbook-79cae.firebaseapp.com",
+  projectId: "cashbook-79cae",
+  storageBucket: "cashbook-79cae.firebasestorage.app",
+  messagingSenderId: "395312709082",
+  appId: "1:395312709082:web:50a20fdbb17929391e14e3"
+};
