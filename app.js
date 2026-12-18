@@ -253,7 +253,7 @@ function render() {
   $('#app').innerHTML = `<div class="shell">
     ${ui.sideOpen ? '<div class="scrim" data-act="side-close"></div>' : ''}
     <nav class="side ${ui.sideOpen ? 'open' : ''}" aria-label="Main">
-      <div class="brand"><div class="logo">${logoSvg(28)}</div><div><b>${esc(S.name)}</b><span>Management System</span></div></div>
+      <div class="brand"><div class="logo">${logoSvg(44)}</div><div><b>${esc(S.name)}</b><span>Management System</span></div></div>
       ${NAV.map(n => n.length === 1 ? `<span class="sec">${esc(n[0])}</span>` :
         `<a class="nav ${v === n[0] ? 'on' : ''}" data-go="${n[0]}" ${v === n[0] ? 'aria-current="page"' : ''}>${svg(n[2])}${n[1]}</a>`).join('')}
       <div class="foot">
@@ -265,7 +265,7 @@ function render() {
       </div>
     </nav>
     <div style="flex:1;min-width:0;display:flex;flex-direction:column">
-      <div class="mtop"><button class="x" data-act="side-open" aria-label="Menu">☰</button>${logoSvg(24, true)}<b>${esc(S.name)}</b></div>
+      <div class="mtop"><button class="x" data-act="side-open" aria-label="Menu">☰</button>${logoSvg(28)}<b>${esc(S.name)}</b></div>
       <main id="main">${VIEWS[v]()}</main>
     </div>
     <button class="fab" data-act="new" aria-label="New entry">+</button>
@@ -278,9 +278,8 @@ function render() {
   AFTER[v]?.();
   window.Cloud?.renderStatus();
 }
-function logoSvg(s, teal) {
-  const c = teal ? '#22C3CF' : '#5FE0EA';
-  return `<svg width="${s}" height="${s}" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="9" width="24" height="16" rx="3" fill="none" stroke="${c}" stroke-width="2.4"/><circle cx="16" cy="17" r="3.6" fill="none" stroke="${c}" stroke-width="2.4"/><path d="M8 6h16" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+function logoSvg(s) {   // the app icon itself; the simplified drawing reads better below 32 px
+  return `<img src="${s < 32 ? 'icon-small.svg' : 'icon.svg'}" width="${s}" height="${s}" alt="" style="display:block">`;
 }
 
 /* global click delegation */

@@ -271,7 +271,7 @@ function toCSV(rows) { return rows.map(r => r.map(c => { c = String(c ?? ''); re
 /* ---------- Welcome ---------- */
 function welcomeView() {
   return `<div class="welcome">
-    <div style="display:flex;align-items:center;gap:12px"><div class="brand" style="padding:0"><div class="logo">${logoSvg(28)}</div></div><h1>Cashbook</h1></div>
+    <div style="display:flex;align-items:center;gap:12px"><div class="brand" style="padding:0"><div class="logo">${logoSvg(48)}</div></div><h1>Cashbook</h1></div>
     <p class="muted" style="margin:0;font-size:15px;line-height:1.6">Track your cash in hand and bank accounts, plan a budget, and get proper reports — P&amp;L, net worth, bank reconciliation. Everything stays in this browser; nothing is uploaded.</p>
     <section class="card"><h2>Start my books</h2>
       <div class="grid2"><div class="fld"><label for="w-name">Name for your books</label><input id="w-name" class="inp" value="Personal Finance"></div>
